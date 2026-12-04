@@ -41,14 +41,18 @@ public class ProcessPaymentServlet extends HttpServlet {
     }
 
     private void writeError(HttpServletResponse response, String message) throws IOException {
-        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        writeError(response, HttpServletResponse.SC_BAD_REQUEST, message);
+    }
+
+    private void writeError(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
         response.getWriter().write(new JSONObject().put("success", false).put("message", message).toString());
     }
 
     // Keep the details in the server log, the page only gets a generic message
     private void writeUnexpectedError(HttpServletResponse response, String step, Exception e) throws IOException {
         log(step + " failed", e);
-        writeError(response, "Unexpected server error, see the server log");
+        writeError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Unexpected server error, see the server log");
     }
 
     private String generateNonce() {

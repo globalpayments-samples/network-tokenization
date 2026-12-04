@@ -34,7 +34,7 @@ class GatewayError(Exception):
 def unexpected_error(step):
     # Keep the details in the server log, the page only gets a generic message
     app.logger.exception('%s failed', step)
-    return jsonify({'success': False, 'message': 'Unexpected server error, see the server log'}), 400
+    return jsonify({'success': False, 'message': 'Unexpected server error, see the server log'}), 500
 
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), 'data')
