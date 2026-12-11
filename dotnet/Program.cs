@@ -189,6 +189,8 @@ public class Program
                     var msg = "Failed to create network token";
                     if (errJson.TryGetProperty("details", out var details) && details.GetArrayLength() > 0)
                         msg = details[0].GetProperty("description").GetString() ?? msg;
+                    if (errJson.TryGetProperty("detailed_error_description", out var detailsDesc) && !string.IsNullOrEmpty(detailsDesc.GetString()))
+                        msg = detailsDesc.GetString()!;
                     return Results.Json(new { success = false, message = msg }, statusCode: 400);
                 }
 
@@ -334,6 +336,8 @@ public class Program
                     var errMsg = "Transaction failed";
                     if (errJson.TryGetProperty("details", out var dets) && dets.GetArrayLength() > 0)
                         errMsg = dets[0].GetProperty("description").GetString() ?? errMsg;
+                    if (errJson.TryGetProperty("detailed_error_description", out var detsDesc) && !string.IsNullOrEmpty(detsDesc.GetString()))
+                        errMsg = detsDesc.GetString()!;
                     return Results.Json(new { success = false, message = errMsg }, statusCode: 400);
                 }
 
@@ -342,6 +346,12 @@ public class Program
                 var txStatus = "";
                 if (txResult.TryGetProperty("action", out var txAction) && txAction.TryGetProperty("result_code", out var rcEl2))
                     txStatus = rcEl2.GetString() ?? "";
+                if (!string.Equals(txStatus, "SUCCESS", StringComparison.OrdinalIgnoreCase))
+                {
+                    // GP API sends declines back with HTTP 200, so the result code decides
+                    var declined = txResult.TryGetProperty("status", out var stEl) ? stEl.GetString() : null;
+                    return Results.Json(new { success = false, message = "Transaction declined: " + (string.IsNullOrEmpty(declined) ? txStatus : declined) }, statusCode: 400);
+                }
                 var authCode = "";
                 if (txResult.TryGetProperty("payment_method", out var txPm) &&
                     txPm.TryGetProperty("card", out var txCard) &&

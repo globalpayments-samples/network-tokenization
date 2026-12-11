@@ -225,6 +225,9 @@ func handleCreateNetworkToken(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		if m, ok := result["detailed_error_description"].(string); ok && m != "" {
+			msg = m
+		}
 		writeJSON(w, 400, APIResponse{Success: false, Message: msg})
 		return
 	}
@@ -378,6 +381,9 @@ func handleProcessPayment(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		if m, ok := result["detailed_error_description"].(string); ok && m != "" {
+			msg = m
+		}
 		writeJSON(w, 400, APIResponse{Success: false, Message: msg})
 		return
 	}
@@ -389,6 +395,15 @@ func handleProcessPayment(w http.ResponseWriter, r *http.Request) {
 		if rc, ok := action["result_code"].(string); ok {
 			status = rc
 		}
+	}
+	if !strings.EqualFold(status, "SUCCESS") {
+		// GP API sends declines back with HTTP 200, so the result code decides
+		declined := status
+		if s, ok := result["status"].(string); ok && s != "" {
+			declined = s
+		}
+		writeJSON(w, 400, APIResponse{Success: false, Message: "Transaction declined: " + declined})
+		return
 	}
 	if pm, ok := result["payment_method"].(map[string]interface{}); ok {
 		if card, ok := pm["card"].(map[string]interface{}); ok {

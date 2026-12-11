@@ -28,7 +28,14 @@ PAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class GatewayError(Exception):
-    """An error the GP API sent back. Its message is shown on the page."""
+    """The GP API refused the access token request. The details go to the server log."""
+
+
+def token_error(step):
+    # The GP API's reason stays in the server log, the page gets a fixed message
+    app.logger.exception('%s: access token request failed', step)
+    return jsonify({'success': False,
+                    'message': 'Could not get a GP API access token, check GP_API_APP_ID and GP_API_APP_KEY'}), 400
 
 
 def unexpected_error(step):
@@ -123,8 +130,8 @@ def get_config():
     try:
         token = get_access_token(['PMT_POST_Create_Single'])
         return jsonify({'success': True, 'data': {'accessToken': token}})
-    except GatewayError as e:
-        return jsonify({'success': False, 'message': str(e)}), 400
+    except GatewayError:
+        return token_error('config')
     except Exception:
         return unexpected_error('config')
 
@@ -174,6 +181,7 @@ def create_network_token():
             details = err_body.get('details', [])
             if details:
                 msg = details[0].get('description', msg)
+            msg = err_body.get('detailed_error_description') or msg
             return jsonify({'success': False, 'message': msg}), 400
 
         pmt_id = ''
@@ -211,8 +219,8 @@ def create_network_token():
             'message': 'Network token created successfully',
         })
 
-    except GatewayError as e:
-        return jsonify({'success': False, 'message': str(e)}), 400
+    except GatewayError:
+        return token_error('create-network-token')
     except Exception:
         return unexpected_error('create-network-token')
 
@@ -283,11 +291,15 @@ def process_payment():
             details = err_body.get('details', [])
             if details:
                 msg = details[0].get('description', msg)
+            msg = err_body.get('detailed_error_description') or msg
             return jsonify({'success': False, 'message': msg}), 400
 
         txn_id = result.get('id', '')
         action = result.get('action', {})
         status = action.get('result_code', result.get('status', ''))
+        if str(status).upper() != 'SUCCESS':
+            # GP API sends declines back with HTTP 200, so the result code decides
+            return jsonify({'success': False, 'message': 'Transaction declined: ' + str(result.get('status') or status)}), 400
         auth_code = result.get('payment_method', {}).get('card', {}).get('authcode', '')
 
         return jsonify({
@@ -303,8 +315,8 @@ def process_payment():
             'message': 'Payment processed successfully',
         })
 
-    except GatewayError as e:
-        return jsonify({'success': False, 'message': str(e)}), 400
+    except GatewayError:
+        return token_error('process-payment')
     except Exception:
         return unexpected_error('process-payment')
 
